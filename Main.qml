@@ -12,16 +12,14 @@ ApplicationWindow {
     title: "MedanTour — Peta Wisata Kota Medan"
     color: "#F6F7F6"
 
-    // =========================================================================
-    // PALET WARNA SESUAI REFERENSI MEDANTOUR
-    // =========================================================================
+    // PALET WARNA
     readonly property color clrBgApp: "#F6F7F6"
     readonly property color clrSurface: "#FFFFFF"
     readonly property color clrSidebarBg: "#F2F4F2"
-    readonly property color clrPrimary: "#14533C"        // Forest Green
+    readonly property color clrPrimary: "#14533C"
     readonly property color clrPrimaryHover: "#0F3F2D"
     readonly property color clrPrimarySoft: "#E8F1ED"
-    readonly property color clrAccentAmber: "#D97706"    // Emas / Oranye Tujuan
+    readonly property color clrAccentAmber: "#D97706"
     readonly property color clrBorder: "#E2E6E3"
     readonly property color clrTextMain: "#181F1C"
     readonly property color clrTextMuted: "#6B7570"
@@ -30,17 +28,17 @@ ApplicationWindow {
     property int currentPage: 0
 
     // State Peta & Rute
-    property int asalId: 2
-    property int tujuanId: 3
-    property int selectedNodeId: 0
-    property var shortestPathNodes: [2, 0, 3]
-    property int shortestTotalKm: 4
+    property int asalId: 5
+    property int tujuanId: 0
+    property int selectedNodeId: 5
+    property int hoveredNodeId: -1
+    property real mapZoom: 1.0
+    property var shortestPathNodes: [5, 25, 7, 6, 1, 0]
+    property int shortestTotalKm: 6
     property string filterKategori: "Semua"
-    property bool sortRatingDesc: true
+    property string sortMode: "rating" // "rating" | "abjad" | "id"
 
-    // =========================================================================
-    // DATA MASTER WISATA & GRAPH DIKELOLA OLEH C++ WISATAMANAGER
-    // =========================================================================
+    // DATA MASTER WISATA & GRAPH
     property var wisataModel: wisataManager
     property var edgeList: wisataManager.edgeList
 
@@ -48,6 +46,8 @@ ApplicationWindow {
     ListModel { id: tableWisataModel }
 
     Component.onCompleted: {
+        // Awal aplikasi langsung urutkan rating pakai C++ Bubble Sort (Anggota 3)
+        wisataManager.sortWisataByRating()
         refreshSidebarList("")
         refreshTableList("")
         runDijkstra(asalId, tujuanId)
@@ -74,61 +74,59 @@ ApplicationWindow {
     }
 
     // =========================================================================
-    // LOGIKA BUBBLE SORT & LINEAR SEARCH (Siap disambung C++ Anggota 3)
+    // LOGIKA BUBBLE SORT & LINEAR SEARCH
     // =========================================================================
     function refreshSidebarList(keyword) {
         filteredSidebarModel.clear()
-        var arr = []
-        var key = keyword.toLowerCase().trim()
+        // Selalu pastikan model C++ terurut berdasarkan rating (Bubble Sort C++)
+        wisataManager.sortWisataByRating()
 
-        for (var i = 0; i < wisataModel.count; i++) {
-            var w = wisataModel.get(i)
-            var matchName = (key === "" || w.nama.toLowerCase().indexOf(key) !== -1)
-            var matchKat = (filterKategori === "Semua" || w.kategori.toLowerCase().indexOf(filterKategori.toLowerCase()) !== -1)
-            if (matchName && matchKat) {
-                arr.push({ wId: w.wId, nama: w.nama, kategori: w.kategori, rating: w.rating })
+        // Panggil Linear Search C++
+        var hasilCari = wisataManager.searchWisataByName(keyword)
+
+        for (var i = 0; i < hasilCari.length; i++) {
+            var w = hasilCari[i]
+            var matchKat = (filterKategori === "Semua" ||
+                            w.kategori.toLowerCase().indexOf(filterKategori.toLowerCase()) !== -1)
+            if (matchKat) {
+                filteredSidebarModel.append({
+                    wId: w.wId,
+                    nama: w.nama,
+                    kategori: w.kategori,
+                    rating: w.rating
+                })
             }
         }
-
-        // Bubble Sort Rating Descending
-        for (var a = 0; a < arr.length - 1; a++) {
-            for (var b = 0; b < arr.length - a - 1; b++) {
-                if (arr[b].rating < arr[b + 1].rating) {
-                    var tmp = arr[b]; arr[b] = arr[b + 1]; arr[b + 1] = tmp
-                }
-            }
-        }
-
-        for (var k = 0; k < arr.length; k++) filteredSidebarModel.append(arr[k])
     }
 
     function refreshTableList(keyword) {
         tableWisataModel.clear()
-        var arr = []
-        var key = keyword.toLowerCase().trim()
 
-        for (var i = 0; i < wisataModel.count; i++) {
-            var w = wisataModel.get(i)
-            if (key === "" || w.nama.toLowerCase().indexOf(key) !== -1) {
-                arr.push({ wId: w.wId, nama: w.nama, kategori: w.kategori, rating: w.rating })
-            }
+        // Pilih 3 mode urutan lewat fungsi Bubble Sort di C++ WisataManager
+        if (sortMode === "rating") {
+            wisataManager.sortWisataByRating()
+        } else if (sortMode === "abjad") {
+            wisataManager.sortWisataByName()
+        } else {
+            wisataManager.resetUrutanDefault()
         }
 
-        if (sortRatingDesc) {
-            for (var a = 0; a < arr.length - 1; a++) {
-                for (var b = 0; b < arr.length - a - 1; b++) {
-                    if (arr[b].rating < arr[b + 1].rating) {
-                        var tmp = arr[b]; arr[b] = arr[b + 1]; arr[b + 1] = tmp
-                    }
-                }
-            }
-        }
+        // Ambil hasil pencarian dari Linear Search C++
+        var hasilCari = wisataManager.searchWisataByName(keyword)
 
-        for (var k = 0; k < arr.length; k++) tableWisataModel.append(arr[k])
+        for (var i = 0; i < hasilCari.length; i++) {
+            var w = hasilCari[i]
+            tableWisataModel.append({
+                wId: w.wId,
+                nama: w.nama,
+                kategori: w.kategori,
+                rating: w.rating
+            })
+        }
     }
 
     // =========================================================================
-    // LOGIKA DIJKSTRA (Siap disambung C++ Anggota 4)
+    // LOGIKA DIJKSTRA
     // =========================================================================
     function runDijkstra(startId, endId) {
         var n = wisataModel.count
@@ -232,7 +230,7 @@ ApplicationWindow {
     }
 
     // =========================================================================
-    // KONTEN UTAMA (3 HALAMAN SESUAI REFERENSI)
+    // KONTEN UTAMA (3 HALAMAN)
     // =========================================================================
     StackLayout {
         anchors.fill: parent
@@ -290,7 +288,11 @@ ApplicationWindow {
                                 MouseArea {
                                     anchors.fill: parent
                                     cursorShape: Qt.PointingHandCursor
-                                    onClicked: currentPage = index
+                                    onClicked: {
+                                        currentPage = index
+                                        if (index === 0) refreshSidebarList(sidebarSearch.text)
+                                        if (index === 1) refreshTableList(tableSearchInput.text)
+                                    }
                                 }
                             }
                         }
@@ -298,7 +300,7 @@ ApplicationWindow {
 
                     Rectangle { Layout.fillWidth: true; height: 1; color: clrBorder }
 
-                    // Cari Lokasi
+                    // Cari Lokasi (Linear Search C++)
                     Text {
                         text: "CARI LOKASI"
                         font.pixelSize: 10
@@ -334,7 +336,7 @@ ApplicationWindow {
                         Layout.fillWidth: true
                         spacing: 8
                         Repeater {
-                            model: ["Semua", "Sejarah", "Budaya", "Rekreasi"]
+                            model: ["Semua", "Sejarah", "Religi", "Museum", "Alam", "Edukasi"]
                             delegate: Column {
                                 spacing: 3
                                 Text {
@@ -360,7 +362,7 @@ ApplicationWindow {
                         }
                     }
 
-                    // Daftar Destinasi Terurut Rating
+                    // Daftar Destinasi Terurut Rating (Bubble Sort C++)
                     Text {
                         text: "DESTINASI (TERURUT RATING)"
                         font.pixelSize: 10
@@ -478,13 +480,18 @@ ApplicationWindow {
                                 Layout.fillWidth: true
                                 Layout.preferredHeight: 32
                                 model: wisataModel
-                                currentIndex: asalId
                                 textRole: "nama"
-                                displayText: currentIndex + " · " + currentText
+                                displayText: {
+                                    var obj = getWisataById(asalId)
+                                    return obj ? (obj.wId + " · " + obj.nama) : ""
+                                }
                                 font.pixelSize: 12
                                 font.bold: true
                                 background: Rectangle { color: "transparent" }
-                                onCurrentIndexChanged: if (currentIndex >= 0) asalId = currentIndex
+                                onActivated: {
+                                    var item = wisataModel.get(currentIndex)
+                                    if (item) asalId = item.wId
+                                }
                             }
                         }
 
@@ -500,13 +507,18 @@ ApplicationWindow {
                                 Layout.fillWidth: true
                                 Layout.preferredHeight: 32
                                 model: wisataModel
-                                currentIndex: tujuanId
                                 textRole: "nama"
-                                displayText: currentIndex + " · " + currentText
+                                displayText: {
+                                    var obj = getWisataById(tujuanId)
+                                    return obj ? (obj.wId + " · " + obj.nama) : ""
+                                }
                                 font.pixelSize: 12
                                 font.bold: true
                                 background: Rectangle { color: "transparent" }
-                                onCurrentIndexChanged: if (currentIndex >= 0) tujuanId = currentIndex
+                                onActivated: {
+                                    var item = wisataModel.get(currentIndex)
+                                    if (item) tujuanId = item.wId
+                                }
                             }
                         }
 
@@ -521,10 +533,10 @@ ApplicationWindow {
                                 border.color: clrBorder
                             }
                             onClicked: {
-                                var tmp = cbAsal.currentIndex
-                                cbAsal.currentIndex = cbTujuan.currentIndex
-                                cbTujuan.currentIndex = tmp
-                                runDijkstra(cbAsal.currentIndex, cbTujuan.currentIndex)
+                                var tmp = asalId
+                                asalId = tujuanId
+                                tujuanId = tmp
+                                runDijkstra(asalId, tujuanId)
                             }
                         }
 
@@ -545,7 +557,7 @@ ApplicationWindow {
                                 radius: 8
                                 color: parent.pressed ? clrPrimaryHover : clrPrimary
                             }
-                            onClicked: runDijkstra(cbAsal.currentIndex, cbTujuan.currentIndex)
+                            onClicked: runDijkstra(asalId, tujuanId)
                         }
                     }
                 }
@@ -556,7 +568,7 @@ ApplicationWindow {
                     Layout.fillHeight: true
                     spacing: 14
 
-                    // KARTU KANVAS GRAF INTERAKTIF
+                    // KARTU KANVAS GRAF INTERAKTIF (RAPI & ANTI-TUMPUK)
                     Rectangle {
                         id: graphCard
                         Layout.fillWidth: true
@@ -566,12 +578,13 @@ ApplicationWindow {
                         border.color: clrBorder
                         clip: true
 
+                        // Header Kiri Atas Kanvas
                         ColumnLayout {
                             anchors.top: parent.top
                             anchors.left: parent.left
                             anchors.margins: 18
                             spacing: 2
-                            z: 2
+                            z: 10
                             Text {
                                 text: "Peta Jalur Wisata"
                                 font.pixelSize: 14
@@ -579,133 +592,215 @@ ApplicationWindow {
                                 color: clrTextMain
                             }
                             Text {
-                                text: "Klik titik untuk memilih lokasi atau memeriksa jarak antar titik"
+                                text: "Arahkan kursor atau klik titik untuk melihat nama lokasi & jarak"
                                 font.pixelSize: 11
                                 color: clrTextMuted
                             }
                         }
 
-                        // Canvas Garis Edge & Label Bobot KM
-                        Canvas {
-                            id: graphCanvas
-                            anchors.fill: parent
-                            onWidthChanged: requestPaint()
-                            onHeightChanged: requestPaint()
+                        // Kontrol Zoom di Pojok Kanan Atas Kanvas
+                        Row {
+                            anchors.top: parent.top
+                            anchors.right: parent.right
+                            anchors.margins: 16
+                            spacing: 6
+                            z: 10
 
-                            onPaint: {
-                                var ctx = getContext("2d")
-                                ctx.clearRect(0, 0, width, height)
-
-                                var padX = 80
-                                var padY = 85
-                                var usableW = width - padX * 2
-                                var usableH = height - padY * 1.6
-
-                                for (var i = 0; i < edgeList.length; i++) {
-                                    var e = edgeList[i]
-                                    var nA = getWisataById(e.a)
-                                    var nB = getWisataById(e.b)
-                                    if (!nA || !nB) continue
-
-                                    var x1 = padX + nA.posX * usableW
-                                    var y1 = padY + nA.posY * usableH
-                                    var x2 = padX + nB.posX * usableW
-                                    var y2 = padY + nB.posY * usableH
-
-                                    var activePath = isEdgeInShortestPath(e.a, e.b)
-
-                                    // Garis Edge
-                                    ctx.beginPath()
-                                    ctx.moveTo(x1, y1)
-                                    ctx.lineTo(x2, y2)
-                                    ctx.strokeStyle = activePath ? "#14533C" : "#D6DDD9"
-                                    ctx.lineWidth = activePath ? 3 : 1.5
-                                    ctx.stroke()
-
-                                    // Pill Label Jarak (km)
-                                    var midX = (x1 + x2) / 2
-                                    var midY = (y1 + y2) / 2
-                                    var label = e.km + " km"
-                                    ctx.font = activePath ? "bold 10px sans-serif" : "10px sans-serif"
-                                    var tw = ctx.measureText(label).width + 12
-
-                                    if (activePath) {
-                                        ctx.fillStyle = "#14533C"
-                                        ctx.beginPath()
-                                        ctx.roundedRect(midX - tw / 2, midY - 9, tw, 18, 4, 4)
-                                        ctx.fill()
-                                        ctx.fillStyle = "#FFFFFF"
-                                        ctx.textAlign = "center"
-                                        ctx.textBaseline = "middle"
-                                        ctx.fillText(label, midX, midY)
-                                    } else {
-                                        ctx.fillStyle = "#FFFFFF"
-                                        ctx.fillRect(midX - tw / 2, midY - 8, tw, 16)
-                                        ctx.fillStyle = "#7D8782"
-                                        ctx.textAlign = "center"
-                                        ctx.textBaseline = "middle"
-                                        ctx.fillText(label, midX, midY)
-                                    }
-                                }
+                            Button {
+                                text: "−"
+                                width: 30; height: 30
+                                onClicked: mapZoom = Math.max(0.8, mapZoom - 0.2)
+                                background: Rectangle { radius: 6; color: clrSurface; border.color: clrBorder }
+                            }
+                            Button {
+                                text: Math.round(mapZoom * 100) + "%"
+                                width: 52; height: 30
+                                font.pixelSize: 11
+                                onClicked: mapZoom = 1.0
+                                background: Rectangle { radius: 6; color: clrSurface; border.color: clrBorder }
+                            }
+                            Button {
+                                text: "+"
+                                width: 30; height: 30
+                                onClicked: mapZoom = Math.min(2.2, mapZoom + 0.2)
+                                background: Rectangle { radius: 6; color: clrSurface; border.color: clrBorder }
                             }
                         }
 
-                        // Node Lingkaran Interaktif
-                        Repeater {
-                            model: wisataModel
-                            delegate: Item {
-                                property real padX: 80
-                                property real padY: 85
-                                property real usableW: graphCard.width - padX * 2
-                                property real usableH: graphCard.height - padY * 1.6
+                        // Area Peta yang Bisa Digeser (Flickable) & Di-Zoom
+                        Flickable {
+                            anchors.fill: parent
+                            contentWidth: graphCard.width * mapZoom
+                            contentHeight: graphCard.height * mapZoom
+                            boundsBehavior: Flickable.StopAtBounds
 
-                                x: padX + model.posX * usableW - 18
-                                y: padY + model.posY * usableH - 18
-                                width: 36
-                                height: 36
+                            Item {
+                                id: mapContainer
+                                width: graphCard.width * mapZoom
+                                height: graphCard.height * mapZoom
 
-                                property bool isStart: model.wId === asalId
-                                property bool isEnd: model.wId === tujuanId
-                                property bool isInPath: shortestPathNodes.indexOf(model.wId) !== -1
+                                // Canvas Garis Edge & Label Bobot KM
+                                Canvas {
+                                    id: graphCanvas
+                                    anchors.fill: parent
+                                    onWidthChanged: requestPaint()
+                                    onHeightChanged: requestPaint()
 
-                                Rectangle {
-                                    anchors.centerIn: parent
-                                    width: (isStart || isEnd || isInPath) ? 32 : 28
-                                    height: width
-                                    radius: width / 2
-                                    color: isStart ? clrPrimary :
-                                           isEnd ? clrAccentAmber :
-                                           isInPath ? clrSurface : clrSurface
-                                    border.color: isStart ? clrPrimary :
-                                                  isEnd ? clrAccentAmber :
-                                                  isInPath ? clrPrimary : "#B8C2BD"
-                                    border.width: (isInPath || isStart || isEnd) ? 2.5 : 1.5
+                                    onPaint: {
+                                        var ctx = getContext("2d")
+                                        ctx.clearRect(0, 0, width, height)
 
-                                    Text {
-                                        anchors.centerIn: parent
-                                        text: model.wId
-                                        font.pixelSize: 11
-                                        font.bold: true
-                                        color: (isStart || isEnd) ? "#FFFFFF" : clrTextMain
-                                    }
+                                        var padX = 75
+                                        var padY = 85
+                                        var usableW = width - padX * 2
+                                        var usableH = height - padY * 1.5
 
-                                    MouseArea {
-                                        anchors.fill: parent
-                                        cursorShape: Qt.PointingHandCursor
-                                        onClicked: {
-                                            selectedNodeId = model.wId
+                                        // 1. Gambar semua garis biasa terlebih dahulu (di belakang)
+                                        for (var i = 0; i < edgeList.length; i++) {
+                                            var e = edgeList[i]
+                                            if (isEdgeInShortestPath(e.a, e.b)) continue
+                                            var nA = getWisataById(e.a)
+                                            var nB = getWisataById(e.b)
+                                            if (!nA || !nB) continue
+
+                                            ctx.beginPath()
+                                            ctx.moveTo(padX + nA.posX * usableW, padY + nA.posY * usableH)
+                                            ctx.lineTo(padX + nB.posX * usableW, padY + nB.posY * usableH)
+                                            ctx.strokeStyle = "#E0E6E2"
+                                            ctx.lineWidth = 1.2
+                                            ctx.stroke()
+                                        }
+
+                                        // 2. Gambar garis jalur terpendek Dijkstra & label KM-nya di lapisan atas
+                                        for (var j = 0; j < edgeList.length; j++) {
+                                            var ep = edgeList[j]
+                                            var isSelectedEdge = (ep.a === selectedNodeId || ep.b === selectedNodeId ||
+                                                                  ep.a === hoveredNodeId || ep.b === hoveredNodeId)
+                                            var activePath = isEdgeInShortestPath(ep.a, ep.b)
+                                            if (!activePath && !isSelectedEdge) continue
+
+                                            var pA = getWisataById(ep.a)
+                                            var pB = getWisataById(ep.b)
+                                            if (!pA || !pB) continue
+
+                                            var x1 = padX + pA.posX * usableW
+                                            var y1 = padY + pA.posY * usableH
+                                            var x2 = padX + pB.posX * usableW
+                                            var y2 = padY + pB.posY * usableH
+
+                                            ctx.beginPath()
+                                            ctx.moveTo(x1, y1)
+                                            ctx.lineTo(x2, y2)
+                                            ctx.strokeStyle = activePath ? "#14533C" : "#8FA399"
+                                            ctx.lineWidth = activePath ? 3 : 1.8
+                                            ctx.stroke()
+
+                                            var midX = (x1 + x2) / 2
+                                            var midY = (y1 + y2) / 2
+                                            var label = ep.km + " km"
+                                            ctx.font = "bold 10px sans-serif"
+                                            var tw = ctx.measureText(label).width + 10
+
+                                            ctx.fillStyle = activePath ? "#14533C" : "#F2F4F2"
+                                            ctx.beginPath()
+                                            ctx.roundedRect(midX - tw / 2, midY - 9, tw, 18, 4, 4)
+                                            ctx.fill()
+
+                                            ctx.fillStyle = activePath ? "#FFFFFF" : "#181F1C"
+                                            ctx.textAlign = "center"
+                                            ctx.textBaseline = "middle"
+                                            ctx.fillText(label, midX, midY)
                                         }
                                     }
                                 }
 
-                                Text {
-                                    anchors.top: parent.bottom
-                                    anchors.topMargin: 4
-                                    anchors.horizontalCenter: parent.horizontalCenter
-                                    text: model.nama
-                                    font.pixelSize: 11
-                                    font.bold: (isStart || isEnd || isInPath)
-                                    color: (isStart || isEnd || isInPath) ? clrTextMain : clrTextMuted
+                                // Node Lingkaran Interaktif
+                                Repeater {
+                                    model: wisataModel
+                                    delegate: Item {
+                                        property real padX: 75
+                                        property real padY: 85
+                                        property real usableW: mapContainer.width - padX * 2
+                                        property real usableH: mapContainer.height - padY * 1.5
+
+                                        property bool isStart: model.wId === asalId
+                                        property bool isEnd: model.wId === tujuanId
+                                        property bool isSelected: model.wId === selectedNodeId
+                                        property bool isHovered: model.wId === hoveredNodeId
+                                        property bool isInPath: shortestPathNodes.indexOf(model.wId) !== -1
+                                        property bool showFullLabel: isStart || isEnd || isSelected || isHovered || isInPath || mapZoom >= 1.6
+
+                                        x: padX + model.posX * usableW - 14
+                                        y: padY + model.posY * usableH - 14
+                                        width: 28
+                                        height: 28
+                                        z: (isHovered || isSelected) ? 20 : (isStart || isEnd || isInPath) ? 10 : 1
+
+                                        Rectangle {
+                                            anchors.centerIn: parent
+                                            width: (isStart || isEnd || isHovered || isSelected) ? 26 : 20
+                                            height: width
+                                            radius: width / 2
+                                            color: isStart ? clrPrimary :
+                                                   isEnd ? clrAccentAmber :
+                                                   isSelected ? clrPrimarySoft : clrSurface
+                                            border.color: isStart ? clrPrimary :
+                                                          isEnd ? clrAccentAmber :
+                                                          (isInPath || isSelected || isHovered) ? clrPrimary : "#9FB0A7"
+                                            border.width: (isInPath || isStart || isEnd || isSelected || isHovered) ? 2.2 : 1.5
+
+                                            Text {
+                                                anchors.centerIn: parent
+                                                text: model.wId
+                                                font.pixelSize: 9
+                                                font.bold: true
+                                                color: (isStart || isEnd) ? "#FFFFFF" : clrTextMain
+                                            }
+
+                                            MouseArea {
+                                                anchors.fill: parent
+                                                hoverEnabled: true
+                                                cursorShape: Qt.PointingHandCursor
+                                                onEntered: {
+                                                    hoveredNodeId = model.wId
+                                                    graphCanvas.requestPaint()
+                                                }
+                                                onExited: {
+                                                    if (hoveredNodeId === model.wId) {
+                                                        hoveredNodeId = -1
+                                                        graphCanvas.requestPaint()
+                                                    }
+                                                }
+                                                onClicked: {
+                                                    selectedNodeId = model.wId
+                                                    graphCanvas.requestPaint()
+                                                }
+                                            }
+                                        }
+
+                                        // Pill Label Nama (Hanya tampil jika node penting / di-hover / di-zoom)
+                                        Rectangle {
+                                            visible: showFullLabel
+                                            anchors.bottom: parent.top
+                                            anchors.bottomMargin: 4
+                                            anchors.horizontalCenter: parent.horizontalCenter
+                                            width: nodeLabelText.implicitWidth + 12
+                                            height: 20
+                                            radius: 5
+                                            color: isStart ? clrPrimary :
+                                                   isEnd ? clrAccentAmber : clrSurface
+                                            border.color: (isStart || isEnd) ? "transparent" : clrBorder
+
+                                            Text {
+                                                id: nodeLabelText
+                                                anchors.centerIn: parent
+                                                text: model.nama
+                                                font.pixelSize: 10
+                                                font.bold: true
+                                                color: (isStart || isEnd) ? "#FFFFFF" : clrTextMain
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -777,7 +872,7 @@ ApplicationWindow {
 
                                         Text {
                                             text: index === 0 ? "Awal" :
-                                                  index === shortestPathNodes.length - 1 ? ("=" + shortestTotalKm + " km") : "+1 km"
+                                                  index === shortestPathNodes.length - 1 ? ("=" + shortestTotalKm + " km") : "Singgah"
                                             font.pixelSize: 11
                                             font.bold: index === shortestPathNodes.length - 1
                                             color: index === shortestPathNodes.length - 1 ? clrPrimary : clrTextMuted
@@ -789,7 +884,6 @@ ApplicationWindow {
                             Rectangle { Layout.fillWidth: true; height: 1; color: clrBorder }
 
                             // Bagian Bawah: Detail Lokasi Terpilih
-
                             Text {
                                 text: "DETAIL LOKASI TERPILIH"
                                 font.pixelSize: 10
@@ -809,6 +903,8 @@ ApplicationWindow {
                                     font.pixelSize: 14
                                     font.bold: true
                                     color: clrTextMain
+                                    wrapMode: Text.WordWrap
+                                    Layout.fillWidth: true
                                 }
 
                                 RowLayout {
@@ -847,7 +943,6 @@ ApplicationWindow {
                                 }
                             }
 
-
                             // Jalur Terhubung dari Node Terpilih
                             Text {
                                 Layout.topMargin: 6
@@ -871,6 +966,7 @@ ApplicationWindow {
                                         font.pixelSize: 11
                                         color: clrTextMain
                                         Layout.fillWidth: true
+                                        elide: Text.ElideRight
                                     }
                                     Text {
                                         text: modelData.km + " km"
@@ -886,7 +982,7 @@ ApplicationWindow {
         }
 
         // =====================================================================
-        // HALAMAN 02: DAFTAR & REKOMENDASI (BUBBLE SORT & LINEAR SEARCH)
+        // HALAMAN 02: DAFTAR & REKOMENDASI (BUBBLE SORT & LINEAR SEARCH C++)
         // =====================================================================
         Item {
             Rectangle {
@@ -913,7 +1009,7 @@ ApplicationWindow {
                                 color: clrTextMain
                             }
                             Text {
-                                text: "Diurutkan berdasarkan rating tertinggi (Bubble Sort) dengan pencarian nama langsung (Linear Search)."
+                                text: "Pengurutan menggunakan Bubble Sort C++ (Rating, Abjad A–Z, ID) dan pencarian nama langsung dengan Linear Search C++."
                                 font.pixelSize: 12
                                 color: clrTextMuted
                             }
@@ -930,16 +1026,16 @@ ApplicationWindow {
                         }
                     }
 
-                    // Bar Pencarian & Kontrol Urutan
+                    // Bar Pencarian & Kontrol Urutan (3 Mode Bubble Sort C++)
                     RowLayout {
                         Layout.fillWidth: true
-                        spacing: 12
+                        spacing: 10
 
                         TextField {
                             id: tableSearchInput
-                            Layout.preferredWidth: 340
+                            Layout.preferredWidth: 320
                             Layout.preferredHeight: 38
-                            placeholderText: "Cari lokasi wisata..."
+                            placeholderText: "Cari lokasi atau kategori wisata..."
                             font.pixelSize: 12
                             leftPadding: 12
                             background: Rectangle {
@@ -957,45 +1053,69 @@ ApplicationWindow {
                             Layout.preferredWidth: 130
                             Layout.preferredHeight: 38
                             font.pixelSize: 12
-                            font.bold: sortRatingDesc
+                            font.bold: sortMode === "rating"
                             contentItem: Text {
                                 text: parent.text
                                 font: parent.font
-                                color: sortRatingDesc ? "#FFFFFF" : clrTextMain
+                                color: sortMode === "rating" ? "#FFFFFF" : clrTextMain
                                 horizontalAlignment: Text.AlignHCenter
                                 verticalAlignment: Text.AlignVCenter
                             }
                             background: Rectangle {
                                 radius: 8
-                                color: sortRatingDesc ? clrPrimary : clrSurface
-                                border.color: sortRatingDesc ? clrPrimary : clrBorder
+                                color: sortMode === "rating" ? clrPrimary : clrSurface
+                                border.color: sortMode === "rating" ? clrPrimary : clrBorder
                             }
                             onClicked: {
-                                sortRatingDesc = true
+                                sortMode = "rating"
+                                refreshTableList(tableSearchInput.text)
+                            }
+                        }
+
+                        Button {
+                            text: "Abjad (A–Z)"
+                            Layout.preferredWidth: 110
+                            Layout.preferredHeight: 38
+                            font.pixelSize: 12
+                            font.bold: sortMode === "abjad"
+                            contentItem: Text {
+                                text: parent.text
+                                font: parent.font
+                                color: sortMode === "abjad" ? "#FFFFFF" : clrTextMain
+                                horizontalAlignment: Text.AlignHCenter
+                                verticalAlignment: Text.AlignVCenter
+                            }
+                            background: Rectangle {
+                                radius: 8
+                                color: sortMode === "abjad" ? clrPrimary : clrSurface
+                                border.color: sortMode === "abjad" ? clrPrimary : clrBorder
+                            }
+                            onClicked: {
+                                sortMode = "abjad"
                                 refreshTableList(tableSearchInput.text)
                             }
                         }
 
                         Button {
                             text: "Urutan ID"
-                            Layout.preferredWidth: 105
+                            Layout.preferredWidth: 100
                             Layout.preferredHeight: 38
                             font.pixelSize: 12
-                            font.bold: !sortRatingDesc
+                            font.bold: sortMode === "id"
                             contentItem: Text {
                                 text: parent.text
                                 font: parent.font
-                                color: !sortRatingDesc ? "#FFFFFF" : clrTextMain
+                                color: sortMode === "id" ? "#FFFFFF" : clrTextMain
                                 horizontalAlignment: Text.AlignHCenter
                                 verticalAlignment: Text.AlignVCenter
                             }
                             background: Rectangle {
                                 radius: 8
-                                color: !sortRatingDesc ? clrPrimary : clrSurface
-                                border.color: !sortRatingDesc ? clrPrimary : clrBorder
+                                color: sortMode === "id" ? clrPrimary : clrSurface
+                                border.color: sortMode === "id" ? clrPrimary : clrBorder
                             }
                             onClicked: {
-                                sortRatingDesc = false
+                                sortMode = "id"
                                 refreshTableList(tableSearchInput.text)
                             }
                         }
@@ -1145,8 +1265,8 @@ ApplicationWindow {
                                         text: "4.6"
                                         font.pixelSize: 12
                                         color: clrTextMain
-                                selectionColor: clrPrimary
-                                selectedTextColor: "#FFFFFF"
+                                        selectionColor: clrPrimary
+                                        selectedTextColor: "#FFFFFF"
                                         placeholderTextColor: clrTextMuted
                                         background: Rectangle {
                                             radius: 8
@@ -1165,8 +1285,8 @@ ApplicationWindow {
                                         text: "Kuliner"
                                         font.pixelSize: 12
                                         color: clrTextMain
-                                selectionColor: clrPrimary
-                                selectedTextColor: "#FFFFFF"
+                                        selectionColor: clrPrimary
+                                        selectedTextColor: "#FFFFFF"
                                         placeholderTextColor: clrTextMuted
                                         background: Rectangle {
                                             radius: 8
@@ -1207,7 +1327,10 @@ ApplicationWindow {
                                         Layout.fillWidth: true; Layout.preferredHeight: 38
                                         model: wisataModel
                                         textRole: "nama"
-                                        displayText: currentIndex + " · " + currentText
+                                        displayText: {
+                                            var item = wisataModel.get(currentIndex)
+                                            return item ? (item.wId + " · " + item.nama) : ""
+                                        }
                                         font.pixelSize: 12
                                     }
                                 }
@@ -1221,8 +1344,8 @@ ApplicationWindow {
                                         text: "2"
                                         font.pixelSize: 12
                                         color: clrTextMain
-                                selectionColor: clrPrimary
-                                selectedTextColor: "#FFFFFF"
+                                        selectionColor: clrPrimary
+                                        selectedTextColor: "#FFFFFF"
                                         placeholderTextColor: clrTextMuted
                                         background: Rectangle {
                                             radius: 8
@@ -1255,9 +1378,11 @@ ApplicationWindow {
                                     if (isNaN(rVal)) rVal = 4.5
                                     if (isNaN(kmVal)) kmVal = 2
 
-                                    // Koordinat awal otomatis untuk node baru.
                                     var rx = 0.25 + ((newId * 0.19) % 0.6)
                                     var ry = 0.22 + ((newId * 0.23) % 0.65)
+
+                                    var koneksiItem = wisataModel.get(cbKoneksiAwal.currentIndex)
+                                    var koneksiId = koneksiItem ? koneksiItem.wId : 0
 
                                     var berhasil = wisataManager.tambahDestinasi(
                                         inputNamaBaru.text,
@@ -1266,7 +1391,7 @@ ApplicationWindow {
                                         inputDeskripsiBaru.text,
                                         rx,
                                         ry,
-                                        cbKoneksiAwal.currentIndex,
+                                        koneksiId,
                                         kmVal
                                     )
 
@@ -1309,14 +1434,20 @@ ApplicationWindow {
                                     id: cbEdgeA
                                     Layout.fillWidth: true; Layout.preferredHeight: 38
                                     model: wisataModel; textRole: "nama"
-                                    displayText: currentIndex + " · " + currentText
+                                    displayText: {
+                                        var item = wisataModel.get(currentIndex)
+                                        return item ? (item.wId + " · " + item.nama) : ""
+                                    }
                                     font.pixelSize: 12
                                 }
                                 ComboBox {
                                     id: cbEdgeB
                                     Layout.fillWidth: true; Layout.preferredHeight: 38
                                     model: wisataModel; textRole: "nama"; currentIndex: 1
-                                    displayText: currentIndex + " · " + currentText
+                                    displayText: {
+                                        var item = wisataModel.get(currentIndex)
+                                        return item ? (item.wId + " · " + item.nama) : ""
+                                    }
                                     font.pixelSize: 12
                                 }
                                 TextField {
@@ -1339,9 +1470,14 @@ ApplicationWindow {
                                     var kmBaru = parseInt(inputEdgeKm.text)
                                     if (isNaN(kmBaru)) kmBaru = 1
 
+                                    var itemA = wisataModel.get(cbEdgeA.currentIndex)
+                                    var itemB = wisataModel.get(cbEdgeB.currentIndex)
+                                    var idA = itemA ? itemA.wId : 0
+                                    var idB = itemB ? itemB.wId : 1
+
                                     var berhasil = wisataManager.tambahJalur(
-                                        cbEdgeA.currentIndex,
-                                        cbEdgeB.currentIndex,
+                                        idA,
+                                        idB,
                                         kmBaru
                                     )
 

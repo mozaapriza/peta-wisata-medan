@@ -7,8 +7,7 @@
 #include <QString>
 #include <vector>
 
-struct Wisata
-{
+struct Wisata {
     int wId;
     QString nama;
     QString kategori;
@@ -18,8 +17,7 @@ struct Wisata
     double posY;
 };
 
-struct Edge
-{
+struct Edge {
     int tujuan;
     int km;
 };
@@ -40,7 +38,6 @@ public:
         PosXRole,
         PosYRole
     };
-    Q_ENUM(WisataRoles)
 
     explicit WisataManager(QObject *parent = nullptr);
 
@@ -48,6 +45,8 @@ public:
     int count() const;
     QVariant data(const QModelIndex &index, int role = Qt::DisplayRole) const override;
     QHash<int, QByteArray> roleNames() const override;
+
+    QVariantList edgeList() const;
 
     Q_INVOKABLE QVariantMap get(int row) const;
     Q_INVOKABLE bool tambahDestinasi(const QString &nama,
@@ -60,18 +59,24 @@ public:
                                      int jarakKm);
     Q_INVOKABLE bool tambahJalur(int asalId, int tujuanId, int jarakKm);
 
-    QVariantList edgeList() const;
+    // =====================================
+    // SORTING (BUBBLE SORT) & LINEAR SEARCH
+    // =====================================
+    Q_INVOKABLE void sortWisataByRating();
+    Q_INVOKABLE void sortWisataByName();
+    Q_INVOKABLE void resetUrutanDefault();
+    Q_INVOKABLE QVariantList searchWisataByName(const QString &keyword) const;
 
 signals:
     void countChanged();
     void graphChanged();
 
 private:
+    bool idValid(int id) const;
+    void muatDataAwal();
+
     std::vector<Wisata> m_wisata;
     std::vector<std::vector<Edge>> adjList;
-
-    void muatDataAwal();
-    bool idValid(int id) const;
 };
 
-#endif // WISATAMANAGER_H
+#endif
