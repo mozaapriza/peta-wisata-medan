@@ -39,29 +39,10 @@ ApplicationWindow {
     property bool sortRatingDesc: true
 
     // =========================================================================
-    // DATA MASTER WISATA & GRAPH (Nanti dihubungkan ke C++ WisataManager)
+    // DATA MASTER WISATA & GRAPH DIKELOLA OLEH C++ WISATAMANAGER
     // =========================================================================
-    ListModel {
-        id: wisataModel
-        ListElement { wId: 0; nama: "Istana Maimun"; kategori: "Sejarah"; rating: 4.7; deskripsi: "Ikon Kesultanan Deli dengan arsitektur Melayu, Islam, dan Eropa di pusat kota."; posX: 0.22; posY: 0.56 }
-        ListElement { wId: 1; nama: "Mesjid Raya Al-Mashun"; kategori: "Budaya & Religi"; rating: 4.8; deskripsi: "Masjid bersejarah peninggalan Kesultanan Deli dengan gaya arsitektur Maroko dan Timur Tengah."; posX: 0.38; posY: 0.16 }
-        ListElement { wId: 2; nama: "Tjong A Fie Mansion"; kategori: "Sejarah"; rating: 4.6; deskripsi: "Rumah bersejarah berarsitektur Tionghoa, Eropa, dan Melayu di kawasan Kesawan."; posX: 0.41; posY: 0.44 }
-        ListElement { wId: 3; nama: "Rahmat Zoo & Gallery"; kategori: "Rekreasi"; rating: 4.7; deskripsi: "Galeri satwa internasional dan museum konservasi di Jalan S. Parman Medan."; posX: 0.68; posY: 0.62 }
-        ListElement { wId: 4; nama: "Taman Kebun Bunga"; kategori: "Rekreasi"; rating: 4.4; deskripsi: "Ruang terbuka hijau dan pusat aktivitas olahraga warga di jantung Kota Medan."; posX: 0.54; posY: 0.30 }
-        ListElement { wId: 5; nama: "Medan Zoo (Simalingkar)"; kategori: "Rekreasi"; rating: 4.2; deskripsi: "Kebun binatang dan kawasan wisata edukasi keluarga di wilayah Medan Tuntungan."; posX: 0.84; posY: 0.86 }
-    }
-
-    // Daftar Edge Tak Berarah (a <-> b dengan bobot km)
-    property var edgeList: [
-        { a: 0, b: 1, km: 1 },
-        { a: 0, b: 2, km: 1 },
-        { a: 0, b: 4, km: 3 },
-        { a: 0, b: 3, km: 3 },
-        { a: 0, b: 5, km: 15 },
-        { a: 2, b: 4, km: 2 },
-        { a: 4, b: 3, km: 2 },
-        { a: 3, b: 5, km: 13 }
-    ]
+    property var wisataModel: wisataManager
+    property var edgeList: wisataManager.edgeList
 
     ListModel { id: filteredSidebarModel }
     ListModel { id: tableWisataModel }
@@ -808,6 +789,7 @@ ApplicationWindow {
                             Rectangle { Layout.fillWidth: true; height: 1; color: clrBorder }
 
                             // Bagian Bawah: Detail Lokasi Terpilih
+
                             Text {
                                 text: "DETAIL LOKASI TERPILIH"
                                 font.pixelSize: 10
@@ -815,40 +797,56 @@ ApplicationWindow {
                                 color: clrTextMuted
                             }
 
-                            property var selObj: getWisataById(selectedNodeId)
-
                             ColumnLayout {
                                 Layout.fillWidth: true
                                 spacing: 4
+
                                 Text {
-                                    text: selObj ? selObj.nama : "-"
+                                    text: {
+                                        var obj = getWisataById(selectedNodeId)
+                                        return obj ? obj.nama : "-"
+                                    }
                                     font.pixelSize: 14
                                     font.bold: true
                                     color: clrTextMain
                                 }
+
                                 RowLayout {
                                     spacing: 8
+
                                     Text {
-                                        text: selObj ? ("★ " + selObj.rating.toFixed(1)) : ""
+                                        text: {
+                                            var obj = getWisataById(selectedNodeId)
+                                            return obj ? ("★ " + Number(obj.rating).toFixed(1)) : ""
+                                        }
                                         font.pixelSize: 11
                                         font.bold: true
                                         color: clrAccentAmber
                                     }
+
                                     Text {
-                                        text: selObj ? ("ID " + selObj.wId + " · " + selObj.kategori) : ""
+                                        text: {
+                                            var obj = getWisataById(selectedNodeId)
+                                            return obj ? ("ID " + obj.wId + " · " + obj.kategori) : ""
+                                        }
                                         font.pixelSize: 11
                                         color: clrTextMuted
                                     }
                                 }
+
                                 Text {
                                     Layout.fillWidth: true
                                     Layout.topMargin: 4
-                                    text: selObj ? selObj.deskripsi : ""
+                                    text: {
+                                        var obj = getWisataById(selectedNodeId)
+                                        return obj ? obj.deskripsi : ""
+                                    }
                                     font.pixelSize: 11
                                     color: clrTextMuted
                                     wrapMode: Text.WordWrap
                                 }
                             }
+
 
                             // Jalur Terhubung dari Node Terpilih
                             Text {
@@ -1118,10 +1116,20 @@ ApplicationWindow {
                             Text { text: "Nama Tempat Wisata"; font.pixelSize: 12; font.bold: true; color: clrTextMain; Layout.topMargin: 6 }
                             TextField {
                                 id: inputNamaBaru
-                                Layout.fillWidth: true; Layout.preferredHeight: 38
+                                Layout.fillWidth: true
+                                Layout.preferredHeight: 38
                                 placeholderText: "Contoh: Merdeka Walk"
                                 font.pixelSize: 12
-                                background: Rectangle { radius: 8; color: clrSurface; border.color: clrBorder }
+                                color: clrTextMain
+                                selectionColor: clrPrimary
+                                selectedTextColor: "#FFFFFF"
+                                placeholderTextColor: clrTextMuted
+
+                                background: Rectangle {
+                                    radius: 8
+                                    color: clrSurface
+                                    border.color: clrBorder
+                                }
                             }
 
                             RowLayout {
@@ -1132,10 +1140,19 @@ ApplicationWindow {
                                     Text { text: "Rating"; font.pixelSize: 12; font.bold: true; color: clrTextMain }
                                     TextField {
                                         id: inputRatingBaru
-                                        Layout.fillWidth: true; Layout.preferredHeight: 38
+                                        Layout.fillWidth: true
+                                        Layout.preferredHeight: 38
                                         text: "4.6"
                                         font.pixelSize: 12
-                                        background: Rectangle { radius: 8; color: clrSurface; border.color: clrBorder }
+                                        color: clrTextMain
+                                selectionColor: clrPrimary
+                                selectedTextColor: "#FFFFFF"
+                                        placeholderTextColor: clrTextMuted
+                                        background: Rectangle {
+                                            radius: 8
+                                            color: clrSurface
+                                            border.color: clrBorder
+                                        }
                                     }
                                 }
                                 ColumnLayout {
@@ -1143,10 +1160,19 @@ ApplicationWindow {
                                     Text { text: "Kategori"; font.pixelSize: 12; font.bold: true; color: clrTextMain }
                                     TextField {
                                         id: inputKategoriBaru
-                                        Layout.fillWidth: true; Layout.preferredHeight: 38
+                                        Layout.fillWidth: true
+                                        Layout.preferredHeight: 38
                                         text: "Kuliner"
                                         font.pixelSize: 12
-                                        background: Rectangle { radius: 8; color: clrSurface; border.color: clrBorder }
+                                        color: clrTextMain
+                                selectionColor: clrPrimary
+                                selectedTextColor: "#FFFFFF"
+                                        placeholderTextColor: clrTextMuted
+                                        background: Rectangle {
+                                            radius: 8
+                                            color: clrSurface
+                                            border.color: clrBorder
+                                        }
                                     }
                                 }
                             }
@@ -1154,10 +1180,19 @@ ApplicationWindow {
                             Text { text: "Deskripsi Singkat"; font.pixelSize: 12; font.bold: true; color: clrTextMain }
                             TextArea {
                                 id: inputDeskripsiBaru
-                                Layout.fillWidth: true; Layout.preferredHeight: 68
+                                Layout.fillWidth: true
+                                Layout.preferredHeight: 68
                                 placeholderText: "Catatan lokasi, jam buka, atau daya tarik utama..."
                                 font.pixelSize: 12
-                                background: Rectangle { radius: 8; color: clrSurface; border.color: clrBorder }
+                                color: clrTextMain
+                                selectionColor: clrPrimary
+                                selectedTextColor: "#FFFFFF"
+                                placeholderTextColor: clrTextMuted
+                                background: Rectangle {
+                                    radius: 8
+                                    color: clrSurface
+                                    border.color: clrBorder
+                                }
                             }
 
                             Text { text: "Koneksi Jalur Awal"; font.pixelSize: 12; font.bold: true; color: clrTextMain; Layout.topMargin: 4 }
@@ -1181,10 +1216,19 @@ ApplicationWindow {
                                     Text { text: "Jarak (km)"; font.pixelSize: 11; color: clrTextMuted }
                                     TextField {
                                         id: inputJarakAwal
-                                        Layout.fillWidth: true; Layout.preferredHeight: 38
+                                        Layout.fillWidth: true
+                                        Layout.preferredHeight: 38
                                         text: "2"
                                         font.pixelSize: 12
-                                        background: Rectangle { radius: 8; color: clrSurface; border.color: clrBorder }
+                                        color: clrTextMain
+                                selectionColor: clrPrimary
+                                selectedTextColor: "#FFFFFF"
+                                        placeholderTextColor: clrTextMuted
+                                        background: Rectangle {
+                                            radius: 8
+                                            color: clrSurface
+                                            border.color: clrBorder
+                                        }
                                     }
                                 }
                             }
@@ -1204,26 +1248,29 @@ ApplicationWindow {
                                 background: Rectangle { radius: 8; color: parent.pressed ? clrPrimaryHover : clrPrimary }
                                 onClicked: {
                                     if (inputNamaBaru.text.trim() === "") return
+
                                     var newId = wisataModel.count
-                                    var rVal = parseFloat(inputRatingBaru.text) || 4.5
-                                    var kmVal = parseInt(inputJarakAwal.text) || 2
-                                    // Penempatan koordinat otomatis agar tidak bertumpuk
+                                    var rVal = parseFloat(inputRatingBaru.text)
+                                    var kmVal = parseInt(inputJarakAwal.text)
+                                    if (isNaN(rVal)) rVal = 4.5
+                                    if (isNaN(kmVal)) kmVal = 2
+
+                                    // Koordinat awal otomatis untuk node baru.
                                     var rx = 0.25 + ((newId * 0.19) % 0.6)
                                     var ry = 0.22 + ((newId * 0.23) % 0.65)
 
-                                    wisataModel.append({
-                                        wId: newId,
-                                        nama: inputNamaBaru.text.trim(),
-                                        kategori: inputKategoriBaru.text.trim() || "Wisata",
-                                        rating: rVal,
-                                        deskripsi: inputDeskripsiBaru.text.trim() || "Destinasi wisata baru di Kota Medan.",
-                                        posX: rx,
-                                        posY: ry
-                                    })
+                                    var berhasil = wisataManager.tambahDestinasi(
+                                        inputNamaBaru.text,
+                                        rVal,
+                                        inputKategoriBaru.text,
+                                        inputDeskripsiBaru.text,
+                                        rx,
+                                        ry,
+                                        cbKoneksiAwal.currentIndex,
+                                        kmVal
+                                    )
 
-                                    var updatedEdges = edgeList.slice()
-                                    updatedEdges.push({ a: newId, b: cbKoneksiAwal.currentIndex, km: kmVal })
-                                    edgeList = updatedEdges
+                                    if (!berhasil) return
 
                                     inputNamaBaru.text = ""
                                     inputDeskripsiBaru.text = ""
@@ -1289,12 +1336,19 @@ ApplicationWindow {
                                 font.bold: true
                                 background: Rectangle { radius: 8; color: clrSidebarBg; border.color: clrBorder }
                                 onClicked: {
-                                    if (cbEdgeA.currentIndex === cbEdgeB.currentIndex) return
-                                    var kmBaru = parseInt(inputEdgeKm.text) || 1
-                                    var updated = edgeList.slice()
-                                    updated.push({ a: cbEdgeA.currentIndex, b: cbEdgeB.currentIndex, km: kmBaru })
-                                    edgeList = updated
-                                    runDijkstra(asalId, tujuanId)
+                                    var kmBaru = parseInt(inputEdgeKm.text)
+                                    if (isNaN(kmBaru)) kmBaru = 1
+
+                                    var berhasil = wisataManager.tambahJalur(
+                                        cbEdgeA.currentIndex,
+                                        cbEdgeB.currentIndex,
+                                        kmBaru
+                                    )
+
+                                    if (berhasil)
+                                        runDijkstra(asalId, tujuanId)
+
+                                    graphCanvas.requestPaint()
                                 }
                             }
 
