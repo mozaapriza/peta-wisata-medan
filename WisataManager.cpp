@@ -3,6 +3,9 @@
 #include <QHash>
 #include <QVariant>
 #include <algorithm>
+#include <limits>
+#include <queue>
+#include <utility>
 
 WisataManager::WisataManager(QObject *parent)
     : QAbstractListModel(parent)
@@ -424,4 +427,73 @@ QVariantList WisataManager::searchWisataByName(const QString &keyword) const
     }
 
     return hasilPencarian;
+}
+
+// dijkstra rute terpendek
+QVariantMap WisataManager::dijkstraRuteTerpendek(int asalId, int tujuanId) const
+{
+    if (!idValid(asalId) || !idValid(tujuanId)) {
+        return {
+            { "ditemukan", false },
+            { "path", QVariantList() },
+            { "totalKm", -1 }
+        };
+    }
+
+    const int n = static_cast<int>(adjList.size());
+    const int INF = std::numeric_limits<int>::max();
+
+    std::vector<int> dist(n, INF);
+    std::vector<int> parent(n, -1);
+
+    using Pair = std::pair<int, int>;
+    std::priority_queue<Pair, std::vector<Pair>, std::greater<Pair>> pq;
+
+    dist[asalId] = 0;
+    pq.push({ 0, asalId });
+
+    while (!pq.empty()) {
+        const auto [jarakSekarang, u] = pq.top();
+        pq.pop();
+
+        if (jarakSekarang > dist[u])
+            continue;
+
+        if (u == tujuanId)
+            break;
+
+        for (const Edge &edge : adjList[u]) {
+            const int v = edge.tujuan;
+            if (dist[u] != INF && dist[u] + edge.km < dist[v]) {
+                dist[v] = dist[u] + edge.km;
+                parent[v] = u;
+                pq.push({ dist[v], v });
+            }
+        }
+    }
+
+    if (dist[tujuanId] == INF) {
+        return {
+            { "ditemukan", false },
+            { "path", QVariantList() },
+            { "totalKm", -1 }
+        };
+    }
+
+    std::vector<int> jalur;
+    for (int curr = tujuanId; curr != -1; curr = parent[curr]) {
+        jalur.push_back(curr);
+    }
+    std::reverse(jalur.begin(), jalur.end());
+
+    QVariantList pathList;
+    for (int nodeId : jalur) {
+        pathList.append(nodeId);
+    }
+
+    return {
+        { "ditemukan", true },
+        { "path", pathList },
+        { "totalKm", dist[tujuanId] }
+    };
 }

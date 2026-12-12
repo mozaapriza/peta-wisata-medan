@@ -126,54 +126,16 @@ ApplicationWindow {
     }
 
     // =========================================================================
-    // LOGIKA DIJKSTRA
+    // LOGIKA DIJKSTRA (DARI C++ WISATAMANAGER)
     // =========================================================================
     function runDijkstra(startId, endId) {
-        var n = wisataModel.count
-        var dist = []
-        var parent = []
-        var visited = []
-        for (var i = 0; i < n; i++) {
-            dist.push(999999)
-            parent.push(-1)
-            visited.push(false)
-        }
-        dist[startId] = 0
-
-        for (var count = 0; count < n - 1; count++) {
-            var u = -1
-            var minDist = 999999
-            for (var j = 0; j < n; j++) {
-                if (!visited[j] && dist[j] < minDist) {
-                    minDist = dist[j]
-                    u = j
-                }
-            }
-            if (u === -1) break
-            visited[u] = true
-
-            var neighbors = getNeighbors(u)
-            for (var k = 0; k < neighbors.length; k++) {
-                var v = neighbors[k].tujuan
-                var weight = neighbors[k].km
-                if (!visited[v] && dist[u] + weight < dist[v]) {
-                    dist[v] = dist[u] + weight
-                    parent[v] = u
-                }
-            }
-        }
-
-        if (dist[endId] >= 999999) {
+        var hasil = wisataManager.dijkstraRuteTerpendek(startId, endId)
+        if (!hasil || !hasil.ditemukan) {
             shortestPathNodes = []
             shortestTotalKm = -1
         } else {
-            var path = []
-            for (var curr = endId; curr !== -1; curr = parent[curr]) {
-                path.push(curr)
-            }
-            path.reverse()
-            shortestPathNodes = path
-            shortestTotalKm = dist[endId]
+            shortestPathNodes = hasil.path
+            shortestTotalKm = hasil.totalKm
         }
         graphCanvas.requestPaint()
     }

@@ -67,6 +67,9 @@ public:
     Q_INVOKABLE void resetUrutanDefault();
     Q_INVOKABLE QVariantList searchWisataByName(const QString &keyword) const;
 
+    // shortest path (dijkstra)
+    Q_INVOKABLE QVariantMap dijkstraRuteTerpendek(int asalId, int tujuanId) const;
+
 signals:
     void countChanged();
     void graphChanged();
